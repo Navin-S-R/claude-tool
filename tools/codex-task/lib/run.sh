@@ -8,6 +8,7 @@ begin_run() {  # claims a run slot; the run dir is printed later, by announce_ru
   require_available
   refuse_if_untracked_too_big
   RUN_ID=$(new_run_id "$ROLE")
+  BRANCH=$(git symbolic-ref -q HEAD 2> /dev/null || git rev-parse HEAD)  # a branch ref, or the commit when detached
   WT=$CT_HOME/${REPO_ROOT##*/}-$RUN_ID
   RUN=$(claim_slot "$ROLE"); rc=$?
   if ((rc != 0)); then
@@ -29,7 +30,7 @@ claim_slot() {
   mkdir -p "$REG_DIR" || die "cannot create $REG_DIR"
   exec 9> "$LOCK_FILE"
   flock 9 || die "cannot lock the registry"
-  check_limits "$1"
+  check_branch_guard "$1"
   mkdir -p "$dir" || die "cannot create $dir"
   rec="$$ $(proc_start "$$")"
   printf '*\n' > "$dir/.gitignore"
@@ -37,21 +38,43 @@ claim_slot() {
   printf '%s\n' "$REPO_ROOT" > "$dir/repo"
   printf '%s\n' "$1" > "$dir/role"
   printf '%s\n' "$WT" > "$dir/worktree"
-  printf 'repo=%s\nrun=%s\nworktree=%s\nrole=%s\nwrapper=%s\n' "$REPO_ROOT" "$dir" "$WT" "$1" "$rec" > "$REG_DIR/$RUN_ID"
+  if [[ $1 == build ]]; then  # inside the lock: the next start compares against this list
+    cp -- "$ALLOWED_SRC" "$dir/allowed" || die "cannot copy the allowed file"
+  fi
+  printf 'repo=%s\nrun=%s\nworktree=%s\nrole=%s\nbranch=%s\nwrapper=%s\n' "$REPO_ROOT" "$dir" "$WT" "$1" "$BRANCH" "$rec" > "$REG_DIR/$RUN_ID"
   echo "$dir"
 }
 
-check_limits() {  # limits count across all repos: 1 build, 2 runs of any role
-  local reg live=0
+# No cap on parallel runs. One guard: a new build is refused while a live build on the same repository
+# top level and the same branch has an allowed list that overlaps its own, because both may write the
+# same files. Builds with disjoint lists run together. Reviews are never refused.
+check_branch_guard() {
+  local reg run
+  [[ $1 == build ]] || return 0
   for reg in "$REG_DIR"/*; do
     [[ -f $reg ]] || continue
-    run_live "$(reg_get "$reg" run)" "$reg" || continue
-    live=$((live + 1))
-    if [[ $1 == build && $(reg_get "$reg" role) == build ]]; then
-      refuse "a Codex build is already live ($(reg_get "$reg" run)); the limit is 1 build"
-    fi
+    [[ $(reg_get "$reg" role) == build && $(reg_get "$reg" repo) == "$REPO_ROOT" ]] || continue
+    [[ $(reg_get "$reg" branch) == "$BRANCH" ]] || continue
+    run=$(reg_get "$reg" run)
+    run_live "$run" "$reg" || continue
+    allowed_overlap "$ALLOWED_SRC" "$run/allowed" \
+      && refuse "a live Codex build on this branch may write the same files ($run)"
   done
-  ((live < 2)) || refuse "$live Codex runs are already live; the limit is 2"
+  return 0
+}
+
+allowed_overlap() {  # 0 when a line of file $1 and a line of file $2 are equal, or one is a "dir/" prefix of the other
+  local x y
+  while IFS= read -r x || [[ -n $x ]]; do
+    [[ -n $x ]] || continue
+    while IFS= read -r y || [[ -n $y ]]; do
+      [[ -n $y ]] || continue
+      [[ $x == "$y" ]] && return 0
+      [[ $x == */ && $y == "$x"* ]] && return 0
+      [[ $y == */ && $x == "$y"* ]] && return 0
+    done < "$2" 2> /dev/null
+  done < "$1"
+  return 1
 }
 
 run_codex() {  # $1 = sandbox mode

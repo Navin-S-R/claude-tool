@@ -91,11 +91,11 @@ Codex has three roles:
 - **Plan critic.** `/plan-check` adds a second-model critic in cycle 1.
 - **Bounded builder.** `/implement` and the fix wave of `/review-loop` may give one bounded task to Codex. Sonnet then verifies and reviews it.
 
-The budget is small, because the plan is a ChatGPT Plus plan:
+The usage budget of a ChatGPT Plus plan is finite, so the Codex roles are used on purpose:
 
 - The review lane runs at T3 by default. It runs at T2 only when you add `+codex` to the command.
 - The plan critic runs at T3 only.
-- At most one Codex build runs at a time, in all repositories and worktrees.
+- There is no limit on parallel Codex runs. Any number of builds and reviews can run at the same time, in all repositories and sessions. The tool refuses only a new build when a live build on the same branch of the same repository has an allowed list that overlaps its own (the same path, a path under a directory prefix, or nested prefixes), because both may write the same files. Builds with disjoint lists run together.
 
 Codex runs as your own user, in a separate worktree outside the repository. It can read what you can read, such as the `gh` token, `~/.codex/auth.json` and the data of a copied production site. Every untracked file that Git does not ignore (for example a local config file) is part of the snapshot that Codex reads. The snapshot commits stay in the repository object store until `git gc` removes them. The files `events.jsonl` and `stderr.txt` in the run directory keep what Codex read, until `clean` removes the run. Everything that Codex reads goes to the model provider. Use it only if you accept this.
 

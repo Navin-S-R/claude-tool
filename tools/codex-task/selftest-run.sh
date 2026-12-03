@@ -2,39 +2,63 @@
 # Sourced by selftest.sh (it holds the framework and the stub).
 
 # -- registry
-case_limits() {
-  begin limits; fresh_repo
-  STUB_SLEEP=600 start_build
-  local b1=$RUN; want_true "build 1 running" wait_state running
-  local n; n=$(ls "$R/.claude/workflow/codex" | wc -l)
-  launch build "$P" "$A"; wait_rc
-  want "2nd build: distinct exit code" "$LRC" 4; want_has "2nd build text" "$(cat "$LOUT")" "refused:"
+case_branch_guard() {  # a build is refused only when a live build on the same repo and branch has an overlapping allowed list
+  begin branch_guard; fresh_repo
+  local ref="refs/heads/main" n id
+  printf 'TASK-BODY-LINE\n' > "$P"
+  # build_with <allowed text>: starts a build that sleeps, with the given allowed list
+  build_with() { printf '%s\n' "$1" > "$A"; STUB_SLEEP=600 launch build "$P" "$A"; }
+  build_with $'x/a.txt\nx/b.txt'; local b1=$RUN
+  want_true "build 1 running" wait_state running
+  want_has "registry holds the branch" "$(cat "$CODEX_TASK_HOME/registry/${b1##*/}")" "branch=$ref"
+  want_true "the allowed list is copied" test -s "$b1/allowed"
+  build_with $'y/c.txt\nz/'; local b2=$RUN
+  want_true "disjoint list on the same branch starts" test -d "$b2"
+  n=$(ls "$R/.claude/workflow/codex" | wc -l)
+  build_with $'q.txt\nx/b.txt'; wait_rc
+  want "overlapping exact path: distinct exit code" "$LRC" 4
+  want_has "overlapping exact path: text" "$(cat "$LOUT")" "refused: a live Codex build on this branch may write the same files ($b1)"
   want "no run dir left" "$(ls "$R/.claude/workflow/codex" | wc -l)" "$n"
+  build_with 'z/deep/f.txt'; wait_rc
+  want "exact path under a live prefix is refused" "$LRC" 4
+  want_has "text names the prefix build" "$(cat "$LOUT")" "($b2)"
+  build_with 'y/'; wait_rc
+  want "a prefix over a live exact path is refused" "$LRC" 4
+  build_with 'z/deep/'; wait_rc
+  want "nested prefix is refused" "$LRC" 4
+  build_with 'z/'; wait_rc
+  want "equal prefix is refused" "$LRC" 4
+  build_with 'zz/f.txt'
+  want_true "a sibling name that only shares a string prefix starts" test -d "$RUN"
+  local b3=$RUN
+  git checkout -q -b other
+  build_with $'x/a.txt\nz/'; local b4=$RUN
+  want_true "other branch, same paths, starts" test -d "$b4"
+  git checkout -q main
   second_repo
-  launch build "$P" "$A"; wait_rc
-  want "2nd build from a second repo" "$LRC" 4
-  want_false "no run dir in 2nd repo" test -e "$R2/.claude"
+  build_with 'x/a.txt'; local b5=$RUN
+  want_true "second repo, same branch name and paths, starts" test -d "$b5"
   cd "$R" || return
   STUB_SLEEP=600 launch review --base main; local r1=$RUN
-  want_true "review next to a build is allowed" test -d "$r1"
-  launch review --base main; wait_rc
-  want "3rd run refused" "$LRC" 4; want_has "3rd text" "$(cat "$LOUT")" "refused:"
-  bash "$CT" cancel "$b1" > /dev/null 2>&1; bash "$CT" cancel "$r1" > /dev/null 2>&1
-  launch review --base main; waitrun
-  want "slots free after cancel" "$ST" "done exit=0 | guard ok"
+  want_true "review is never refused" test -d "$r1"
+  bash "$CT" cancel "$b1" > /dev/null 2>&1
+  build_with 'x/a.txt'; local b6=$RUN
+  want_true "an overlapping build starts once the live one is cancelled" test -d "$b6"
+  for id in "$b2" "$b3" "$b4" "$b5" "$b6" "$r1"; do bash "$CT" cancel "$id" > /dev/null 2>&1; done
+  unset -f build_with
   finish
 }
 
-case_limits_reviews() {
-  begin limits_reviews; fresh_repo
-  STUB_SLEEP=600 launch review --base main; local a=$RUN
-  STUB_SLEEP=600 launch review --base main; local b=$RUN
-  want_true "two reviews run" test -d "$b"
-  launch review --base main; wait_rc
-  want "3rd review refused" "$LRC" 4
-  STUB_SLEEP=600 launch build "$P" "$A"; wait_rc
-  want "build refused while 2 are live" "$LRC" 4
-  bash "$CT" cancel "$a" > /dev/null 2>&1; bash "$CT" cancel "$b" > /dev/null 2>&1
+case_many_reviews() {  # three or more reviews at once are never refused
+  begin many_reviews; fresh_repo
+  local ids=() i
+  for i in 1 2 3 4; do
+    STUB_SLEEP=600 launch review --base main; ids+=("$RUN")
+    want_true "review $i runs" test -d "$RUN"
+  done
+  STUB_SLEEP=600 start_build; ids+=("$RUN")
+  want_true "a build runs next to 4 reviews" test -d "$RUN"
+  for i in "${ids[@]}"; do bash "$CT" cancel "$i" > /dev/null 2>&1; done
   finish
 }
 

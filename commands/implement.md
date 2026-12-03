@@ -77,7 +77,7 @@ Codex is optional (README, "Working with Codex"). Use it if it is available. Nev
 
 A **wave** is the set of tasks that the controller dispatches at the same time and reviews together. The fix wave of `/review-loop` is one wave.
 
-Run at most one Codex build at a time (one across all repositories). A task is eligible only if ALL of these are true:
+There is no limit on parallel Codex builds. The tool refuses only a new build when a live build on the same branch of the same repository has an allowed list that overlaps its own, because both may write the same files. Tasks with disjoint allowed lists (condition (a)) run together on one branch. A refused task is skipped as "refused" and goes to a Sonnet builder. A task is eligible only if ALL of these are true:
 - (a) The plan lists the task's files. They are disjoint from the files of every task that is live, or applied and not yet committed.
 - (b) The task has no migration, security, permission or tenant-isolation change.
 - (c) Claude can run the task's tests afterwards.

@@ -233,7 +233,7 @@ CASES=(files usage check_ok check_no_codex check_tools check_hang check_git_vers
   apply_base_changed apply_deleted_drift apply_check_fails apply_claude_path apply_guard_only
   apply_cancelled apply_modes apply_file_kinds apply_not_build apply_ignored_allowed
   apply_literal allowed_validation build_too_large attr_source
-  limits limits_reviews wrapper_cleans retire_readonly retire_failed clean_other_home guard_saved
+  branch_guard many_reviews wrapper_cleans retire_readonly retire_failed clean_other_home guard_saved
   cancel_after_done list_lost_run cancel cancel_repeat cancel_in_setup sigkill_orphan term_wrapper
   clean_kills_strays pid_reuse pgid_record pid_validate run_path_dotdot straggler cancel_leftover remove_dotdot guard clean
   git_pin fsmonitor post_checkout not_a_repo)

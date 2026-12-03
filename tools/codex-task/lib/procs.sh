@@ -29,7 +29,7 @@ run_busy() {  # the wrapper or the Codex process group still exists
   wrapper_alive "$(run_wrapper "$1" "$2")" || pgid_alive "$(run_pgid "$1" "$2")"
 }
 
-run_live() {  # counts toward the limits: busy and not yet finished
+run_live() {  # busy and not yet finished
   local d=$1
   [[ -e $d/done || -e $d/failed || -e $d/cancelled || -e $d/applied ]] && return 1
   run_busy "$d" "$2"

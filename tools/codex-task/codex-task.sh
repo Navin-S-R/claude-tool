@@ -80,8 +80,8 @@ cmd_build() {
   [[ $# -eq 2 ]] || die "usage: build <prompt-file> <allowed-file>"
   [[ -r $1 && -r $2 ]] || die "the prompt file or the allowed file is not readable"
   validate_allowed "$2"
+  ALLOWED_SRC=$2
   begin_run build
-  cp -- "$2" "$RUN/allowed"
   make_snapshot; checkpoint
   announce_run
   add_worktree; checkpoint
