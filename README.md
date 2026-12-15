@@ -40,6 +40,7 @@ On a server with no screen, the owner types `xvfb-run -a node ~/.claude/tools/gh
 /implement      → middle gate — build to the acceptance criteria (TDD + per-task review)
 /review-loop    → back gate  — multi-dimension eight-lane-floor review, looped to green
 /wear-the-coat  → user axis  — persona-driven lived-experience audit of a flow
+/scenario-sweep → case axis  — whole-feature scenario matrix traced through the code; unhandled cases, proven
 /pr-description → final step — evidence-backed PR description, gated on a GREEN review
 ```
 
@@ -73,6 +74,7 @@ The goal: strict reviews, high-grade code quality, an architecture that survives
 | Browser testing | the real-browser gate and the flow review | Haiku: it runs the check scripts in Chrome, applies their pass rule, reads the screenshots and writes the flow verdict. A check script is code and is written by Sonnet |
 | PR description | `pr-description` | the latest Sonnet · high writes it and does the caller / flow search; Haiku runs the check scripts for the before / after screenshots, reads them and uploads them with `gh-image-upload` |
 | Persona audit | `wear-the-coat` | as that command's own table says |
+| Scenario sweep | `scenario-sweep` | Opus 5.5 · high builds the feature model and the scenario matrix and does the adversarial verify; the latest Sonnet · high traces the scenarios in parallel and writes the failing tests; Haiku runs browser checks |
 
 A task Sonnet cannot get right is taken back to planning, not handed to a bigger model.
 
@@ -87,6 +89,7 @@ A task Sonnet cannot get right is taken back to planning, not handed to a bigger
 | `implement` | Build to the criteria with the quality dimensions as live guardrails. |
 | `review-loop` | Multi-dimension Phase-1-floor review loop with a coverage gate. |
 | `wear-the-coat` | Wear a profession's coat and audit a flow's lived experience. |
+| `scenario-sweep` | Model a whole feature from the code, trace a scenario matrix (actor · state · data · concurrency · failure · version · caller) through it, and report the cases nothing handles, each proven by a trace or a failing test. Report-only. |
 | `pr-description` | Write the PR description once the review is GREEN — five short fixed sections in Simplified Technical English, screenshots uploaded as GitHub attachments so they show inline (never in git). |
 
 ## UI is verified in a real browser
