@@ -85,21 +85,21 @@ case_check_login() {
   finish
 }
 
-case_check_models() {
+case_check_models() {  # self-contained: REVIEW_MODEL/PLAN_MODEL set via env, not from models.env
   begin check_models; fresh_repo
-  STUB_MODELS="gpt-6.2-astra" run_ct check review
+  REVIEW_MODEL=m-review PLAN_MODEL=m-plan STUB_MODELS="m-plan" run_ct check review
   want_fail "absent model rc" "$RC"; want_has "absent model" "$OUT" "not available: "
-  STUB_MODELS="gpt-6.2-sol-mini" run_ct check review
+  REVIEW_MODEL=m-review PLAN_MODEL=m-plan STUB_MODELS="m-review-mini" run_ct check review
   want_fail "prefix-only slug is not the model" "$RC"
-  REVIEW_MODEL=gpt-6.2-hidden run_ct check review
+  REVIEW_MODEL=gpt-6.2-hidden PLAN_MODEL=m-plan run_ct check review
   want_fail "model named only in a description" "$RC"
-  STUB_MODELS_RAW='this is not json' run_ct check review
+  REVIEW_MODEL=m-review PLAN_MODEL=m-plan STUB_MODELS_RAW='this is not json' run_ct check review
   want_fail "unparsable models output" "$RC"; want_has "unparsable text" "$OUT" "not available: "
-  STUB_MODELS="gpt-6.2-sol" run_ct check plan
+  REVIEW_MODEL=m-review PLAN_MODEL=m-plan STUB_MODELS="m-review" run_ct check plan
   want_fail "plan model absent (check plan reads PLAN_MODEL)" "$RC"
-  STUB_MODELS="gpt-6.2-sol" run_ct check review
+  REVIEW_MODEL=m-review PLAN_MODEL=m-plan STUB_MODELS="m-review" run_ct check review
   want "review model present" "$RC" 0
-  STUB_MODELS="gpt-6.2-astra" run_ct check plan
+  REVIEW_MODEL=m-review PLAN_MODEL=m-plan STUB_MODELS="m-plan" run_ct check plan
   want "plan model present" "$RC" 0
   finish
 }

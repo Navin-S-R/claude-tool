@@ -16,6 +16,15 @@ LPIDS=(); RUN=""; LPID=""; LRC=0; OUT=""; RC=0; ST=""; FIRST=""; LOUT=""
 unset REVIEW_MODEL REVIEW_EFFORT BUILD_MODEL BUILD_EFFORT PLAN_MODEL PLAN_EFFORT
 unset CODEX_TASK_TIMEOUT CODEX_TASK_CHECK_TIMEOUT CODEX_TASK_MAX_DIFF_BYTES CODEX_TASK_MAX_BUILD_BYTES CODEX_TASK_HOME
 
+# The stub's default `codex debug models` list, derived from the same models.env the tool
+# reads (load_role in lib/setup.sh), so the selftest never hard-codes the real names.
+STUB_DEFAULT_MODELS=$(
+  sed -n 's/^\(REVIEW_MODEL\|BUILD_MODEL\|PLAN_MODEL\)=\(.*\)$/\2/p' "$HERE/models.env" | sort -u | tr '\n' ' '
+)
+STUB_DEFAULT_MODELS=${STUB_DEFAULT_MODELS% }
+[[ -n $STUB_DEFAULT_MODELS ]] || { echo "no REVIEW_MODEL/BUILD_MODEL/PLAN_MODEL line in $HERE/models.env" >&2; exit 2; }
+export STUB_DEFAULT_MODELS
+
 # ---------------------------------------------------------------- stub codex
 make_stub() {
   mkdir -p "$T/bin"
@@ -29,7 +38,7 @@ case "${1:-}" in
     [[ -n ${STUB_MODELS_SLEEP:-} ]] && exec sleep "$STUB_MODELS_SLEEP"
     if [[ -n ${STUB_MODELS_RAW:-} ]]; then echo "$STUB_MODELS_RAW"; exit 0; fi
     printf '{"models":['; sep=""
-    for m in ${STUB_MODELS:-gpt-6.2-sol gpt-6.2-astra}; do
+    for m in ${STUB_MODELS:-$STUB_DEFAULT_MODELS}; do
       printf '%s{"slug":"%s","display_name":"%s","description":"decoy gpt-6.2-hidden","supported_reasoning_levels":[{"effort":"low"}]}' "$sep" "$m" "$m"
       sep=,
     done
