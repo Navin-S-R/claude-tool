@@ -127,6 +127,9 @@ _(skipped M: #9999 not merged)_
 
 The accounting is for the operator only, never part of the pasteable notes.
 
+## Model assignment (SOP)
+This command only writes. It does no review and it dispatches no agent. The main session does the work on **Sonnet · medium**.
+
 ## Guardrails
 - **Read-only.** Only `gh release list`, GET `gh api`, and `gh pr view`. Never edit, comment, publish, or call any Jarvis or control-plane endpoint.
 - **Draft, not truth.** A first draft for a human to edit. Leaving something out beats guessing.
